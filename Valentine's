@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Will you be my Valentine?</title>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+<style>
+:root{
+  --bg1:#ffd6e7;
+  --bg2:#ffeef6;
+  --card:#ffffffcc;
+  --yes:#ff3b7a;
+  --yesHover:#ff1f68;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+
+body{
+  margin:0;
+  min-height:100svh;
+  display:grid;
+  place-items:center;
+  background:radial-gradient(circle at top,var(--bg2),var(--bg1));
+  font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+  overflow:hidden;
+  padding:16px;
+  padding-bottom:calc(16px + env(safe-area-inset-bottom));
+  -webkit-font-smoothing:antialiased;
+}
+
+#confettiCanvas{
+  position:fixed;
+  inset:0;
+  width:100vw;
+  height:100vh;
+  pointer-events:none;
+  z-index:9999;
+}
+
+.card{
+  width:min(720px,92vw);
+  padding:24px 18px;
+  background:var(--card);
+  backdrop-filter:blur(12px);
+  border-radius:22px;
+  text-align:center;
+  box-shadow:0 18px 60px rgba(0,0,0,.15);
+}
+
+.art{
+  width:min(260px,60vw);
+  margin:0 auto 10px;
+  display:block;
+  filter:drop-shadow(0 10px 14px rgba(0,0,0,.12));
+}
+
+h1{
+  font-size:clamp(24px,5vw,42px);
+  margin:10px 0 16px;
+  line-height:1.2;
+}
+
+.button-zone{
+  position:relative;
+  width:min(520px,92%);
+  height:130px;
+  margin:0 auto;
+  touch-action:none;
+}
+
+button{
+  position:absolute;
+  top:50%;
+  transform:translateY(-50%);
+  padding:14px 22px;
+  font-size:17px;
+  font-weight:800;
+  border-radius:999px;
+  border:none;
+  cursor:pointer;
+  user-select:none;
+  box-shadow:0 10px 24px rgba(0,0,0,.14);
+  transition:transform .12s ease, background .12s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+
+button:active{
+  transform:translateY(-50%) scale(.96);
+}
+
+#yesBtn{
+  left:18%;
+  background:var(--yes);
+  color:#fff;
+}
+
+#yesBtn:hover{background:var(--yesHover)}
+
+#noBtn{
+  left:62%;
+  background:#e5e7eb;
+  color:#111827;
+}
+
+.hint{
+  margin-top:8px;
+  font-size:13px;
+  opacity:.75;
+}
+
+.result{
+  display:none;
+  margin-top:16px;
+  animation:pop .35s ease;
+}
+
+@keyframes pop{
+  from{transform:scale(.96);opacity:0}
+  to{transform:scale(1);opacity:1}
+}
+
+@media (max-width:600px){
+  .button-zone{height:110px}
+  button{padding:12px 18px;font-size:16px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+
+<body>
+<canvas id="confettiCanvas"></canvas>
+
+<main class="card">
+  <svg class="art" viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="fur" x1="0" x2="1">
+        <stop offset="0" stop-color="#f7c7a1"/>
+        <stop offset="1" stop-color="#f2a97b"/>
+      </linearGradient>
+      <linearGradient id="heart" x1="0" x2="1">
+        <stop offset="0" stop-color="#ff4d7d"/>
+        <stop offset="1" stop-color="#ff1f68"/>
+      </linearGradient>
+    </defs>
+    <path d="M250 50 C250 33 270 25 282 38 C294 25 314 33 314 50 C314 78 282 92 282 106 C282 92 250 78 250 50Z" fill="url(#heart)"/>
+    <path d="M90 120 C90 70 140 40 190 60 C240 40 290 70 290 120 C290 180 240 210 190 210 C140 210 90 180 90 120Z" fill="url(#fur)"/>
+  </svg>
+
+  <h1>Will you be my Valentine?</h1>
+
+  <section class="button-zone" id="zone">
+    <button id="yesBtn">Yes</button>
+    <button id="noBtn">No</button>
+  </section>
+
+  <div class="hint">“No” is feeling nervous 😈</div>
+
+  <section class="result" id="result">
+    <h2>YAY! 🎉</h2>
+    <img src="https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif" width="280"/>
+  </section>
+</main>
+
+<script>
+const zone = document.getElementById("zone");
+const yesBtn = document.getElementById("yesBtn");
+const noBtn = document.getElementById("noBtn");
+const result = document.getElementById("result");
+
+const isMobile = window.matchMedia('(max-width:600px)').matches;
+const triggerDistance = isMobile ? 120 : 150;
+const moveAmount = isMobile ? 130 : 170;
+
+let yesScale = 1;
+function growYes(){
+  yesScale = Math.min(2.2, yesScale + 0.08);
+  yesBtn.style.transform = `translateY(-50%) scale(${yesScale})`;
+}
+
+function clamp(n,min,max){return Math.max(min,Math.min(max,n));}
+
+function moveNo(px,py){
+  const z = zone.getBoundingClientRect();
+  const b = noBtn.getBoundingClientRect();
+
+  let dx = (b.left + b.width/2) - px;
+  let dy = (b.top + b.height/2) - py;
+  const mag = Math.hypot(dx,dy) || 1;
+  dx/=mag; dy/=mag;
+
+  let newLeft = (b.left - z.left) + dx*moveAmount;
+  let newTop  = (b.top - z.top) + dy*moveAmount;
+
+  newLeft = clamp(newLeft,0,z.width-b.width);
+  newTop  = clamp(newTop,0,z.height-b.height);
+
+  noBtn.style.left = newLeft+"px";
+  noBtn.style.top  = newTop+"px";
+  noBtn.style.transform = "translateY(-50%)";
+
+  growYes();
+}
+
+zone.addEventListener('pointermove',e=>{
+  const b = noBtn.getBoundingClientRect();
+  const d = Math.hypot((b.left+b.width/2)-e.clientX,(b.top+b.height/2)-e.clientY);
+  if(d<triggerDistance) moveNo(e.clientX,e.clientY);
+},{passive:true});
+
+yesBtn.addEventListener('click',()=>{
+  zone.style.display='none';
+  result.style.display='block';
+  launchConfetti();
+});
+
+const confettiCanvas=document.getElementById("confettiCanvas");
+const confettiInstance=confetti.create(confettiCanvas,{resize:true,useWorker:true});
+
+function launchConfetti(){
+  const end=Date.now()+1500;
+  (function frame(){
+    confettiInstance({particleCount:12,spread:90,startVelocity:50,origin:{x:Math.random(),y:Math.random()*0.4}});
+    if(Date.now()<end) requestAnimationFrame(frame);
+  })();
+}
+</script>
+</body>
+</html>
